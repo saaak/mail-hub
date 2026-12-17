@@ -1,0 +1,6 @@
+.cache/
+dist/
+.git/
+*.db
+*.db-*
+config.yaml

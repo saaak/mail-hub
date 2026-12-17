@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MailHub</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">MailHub <span id="version" class="muted"></span></div>
+    <nav class="tabs" aria-label="主导航">
+      <button class="tab active" data-tab="inbox">收件箱</button>
+      <button class="tab" data-tab="accounts">邮箱</button>
+      <button class="tab" data-tab="channels">渠道</button>
+      <button class="tab" data-tab="settings">设置</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tab-inbox" class="panel active">
+      <div class="mail-app">
+        <aside class="mail-sidebar" id="mail-sidebar" aria-label="邮箱列表"></aside>
+        <div class="mail-list-pane">
+          <div class="toolbar">
+            <input id="inbox-search" type="search" placeholder="搜索主题 / 发件人 / 验证码" autocomplete="off">
+            <button id="inbox-refresh" class="btn">刷新</button>
+          </div>
+          <div id="inbox-list" class="msg-list"></div>
+          <p id="inbox-empty" class="empty" hidden>还没有邮件</p>
+        </div>
+        <div class="mail-reader" id="mail-reader">
+          <div class="reader-empty">从左侧选择一封邮件查看内容</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-accounts" class="panel">
+      <div class="toolbar">
+        <button id="add-account" class="btn primary">新增邮箱</button>
+        <span class="hint">首次拉取只记录基线，不会补推历史邮件；Gmail 用应用专用密码</span>
+      </div>
+      <div id="accounts-list" class="card-list"></div>
+    </section>
+
+    <section id="tab-channels" class="panel">
+      <div class="toolbar">
+        <button id="add-channel" class="btn primary">新增渠道</button>
+        <span class="hint">每个邮箱可以同时推到多个渠道</span>
+      </div>
+      <div id="channels-list" class="card-list"></div>
+    </section>
+
+    <section id="tab-settings" class="panel">
+      <div class="toolbar">
+        <span class="hint">出站代理用于 IMAP 收信、AI 接口和推送请求</span>
+      </div>
+      <div id="settings-list" class="card-list"></div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button id="modal-close" class="icon-btn" aria-label="关闭">×</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
