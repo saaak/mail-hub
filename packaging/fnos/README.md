@@ -8,8 +8,8 @@
 需要本机有 `fnpack`（飞牛应用开发工具）和 Docker（Go 交叉编译由仓库的 `make cross` 在容器里完成）。
 
 ```sh
-make fpk                       # 默认版本 1.2.0，应用名 mail-hub
-make fpk FPK_VERSION=1.2.0     # 指定版本
+make fpk                       # 默认版本 1.2.1，应用名 mail-hub
+make fpk FPK_VERSION=1.2.1     # 指定版本
 make fpk SIGN=1                # 用已导入的开发者证书签名（上架用）
 make fpk APPNAME=mailhub       # 换应用名，避免和已安装的旧包冲突
 ```
