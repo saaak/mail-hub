@@ -6,7 +6,7 @@
 2. **验证码抽取**：先走规则（关键词 + 验证码形状，自动避开 URL / 邮箱里的 token），
    规则拿不准或没命中时再调 AI 模型（OpenAI 兼容接口，可接本机或自建的模型服务）。
    模型返回的验证码必须真的出现在邮件里，否则丢弃。
-3. **推送**：Bark、ntfy、通用 Webhook。每个邮箱可以同时路由到多个渠道，一个渠道也可以
+3. **推送**：Bark、ntfy、通用 Webhook、Windows 桌面（局域网直推）。每个邮箱可以同时路由到多个渠道，一个渠道也可以
    被多个邮箱共用。通知标题就是验证码（Bark 另带 `copy` / `autoCopy`，点通知或收到即复制；
    ntfy 正文第一行是单独一行的验证码，方便长按复制）。
 4. **内网邮件捕获**：内建一个不需要注册、不校验凭据的 SMTP 收件服务器（默认 `:1025`），
@@ -33,7 +33,7 @@ make build                             # 容器内 go build → dist/mailhub（�
 ./dist/mailhub -config config.yaml
 ```
 
-打开 `http://<NAS>:8025`，先在「渠道」页加 Bark / ntfy 并点测试，再在「邮箱」页加 IMAP 账号，
+打开 `http://<NAS>:8025`，先在「渠道」页加 Bark / ntfy / Windows 桌面并点测试，再在「邮箱」页加 IMAP 账号，
 勾选推送到哪个渠道。
 
 ### 邮箱类型预设
@@ -61,7 +61,8 @@ Gmail 不需要 Google Cloud / OAuth；Workspace 账号可能被管理员禁用�
   `http://127.0.0.1:7890`。
 - 留空表示直连。
 - 「测试连接 Gmail」会实际连接 `imap.gmail.com:993`，可以先验证代理通不通再保存。
-- 代理同时作用于 IMAP 收信、AI 抽取接口和 Bark / ntfy / Webhook 推送。
+- 代理同时作用于 IMAP 收信、AI 抽取接口和 Bark / ntfy / Webhook 推送。Windows 桌面渠道直连局域网
+  里的 Windows 电脑，不走代理。
 
 也可以在 `config.yaml` 里用 `proxy.url` 给出默认值；网页「设置」里保存的值会覆盖它。
 
@@ -84,7 +85,7 @@ Gmail 不需要 Google Cloud / OAuth；Workspace 账号可能被管理员禁用�
 
 3. 发一封测试邮件。到「收件箱」页，左侧选「内网捕获」就能看到；有验证码的邮件会在列表里
    直接显示，点复制按钮即可复制。
-4. 要自动推送验证码：先在「渠道」页建好 Bark / ntfy / Webhook，再回到「邮箱」页，在
+4. 要自动推送验证码：先在「渠道」页建好 Bark / ntfy / Webhook / Windows 桌面，再回到「邮箱」页，在
    「内网捕获」卡片底部勾选要推送的渠道，勾选即保存。
 
 Gitea、青龙等凡是支持自定义 SMTP 的服务都适用：把主机指向 NAS，端口填 1025，关掉 TLS，
@@ -130,6 +131,7 @@ ai:
 |---|---|
 | `bark` | `device_key`（必填）、`server_url`、`group`、`level`（默认 `timeSensitive`）、`sound`、`icon`、`url`、`auto_copy` |
 | `ntfy` | `topic`（必填）、`server_url`（默认 `https://ntfy.sh`）、`token`、`priority`（1–5，默认 4）、`tags`、`click` |
+| `windows` | `url`（Windows 客户端显示的「本机推送地址」）、`token`（客户端显示的「访问令牌」） |
 | `webhook` | `url`（必填）、`method`、`headers`、`content_type`、`body_template` |
 
 Bark 的 **Device Key 是 Bark App 首页「测试 URL」里的那串 key**（`https://api.day.app/<key>/…`），
@@ -153,15 +155,19 @@ Webhook 默认发送 JSON：
 `body_template` 非空时按模板发送，可用占位符：`{{code}} {{title}} {{body}} {{subject}}
 {{from}} {{account}} {{purpose}} {{time}} {{message_id}} {{url}}`。
 
-### Windows 托盘客户端（ntfy）
+### Windows 托盘客户端（局域网直推）
 
-`clients/ntfy-win/` 是一个极简的 x86 Windows 托盘客户端：订阅上面配置的 ntfy 渠道，
-收到验证码后弹 Windows 原生通知，通知上带「复制验证码」按钮（调用 Win32 剪贴板 API），
-支持断线重连、通知区域常驻和开机启动。单个 exe，不依赖 Python / Node.js / Go 运行环境。
+`clients/win-notify/` 是一个 x86 Windows 托盘客户端：在 Windows 电脑上开一个本地接收端口，
+由 mail-hub 直接推送验证码过来，不依赖 ntfy 等外部服务。收到后弹 Windows 原生通知，通知上带
+「复制验证码」按钮（调用 Win32 剪贴板 API），支持通知区域常驻和开机启动。单个 exe，不依赖
+Python / Node.js / Go 运行环境。
 
-在 mail-hub 的渠道页加一个 ntfy 渠道后，把它的 `server_url`、`topic`、`token` 填到
-客户端 exe 旁边的 `config.json` 即可。构建和配置说明见
-[clients/ntfy-win/README.md](clients/ntfy-win/README.md)。
+用法：在 Windows 上双击 exe，窗口会显示本机的「推送地址」（如 `http://192.168.1.23:18025`）
+和「访问令牌」；在 mail-hub 的「渠道」页新增类型 **Windows 桌面（局域网直推）**，把这两项填进去，
+点「测试」客户端会弹通知，再在邮箱页勾选这个渠道即可。客户端和 mail-hub 需在同一局域网，
+首次监听要允许 Windows 防火墙的「专用网络」。配置存在 `%LOCALAPPDATA%\mailhub-notify\config.json`，
+由客户端自己维护，不需要手改。构建和说明见
+[clients/win-notify/README.md](clients/win-notify/README.md)。
 
 ## 端口与数据
 
@@ -205,3 +211,20 @@ docker run -d --name mail-hub --restart unless-stopped \
 
 `config.yaml` 里把 `storage.path` 指向 `/app/data/mailhub.db` 即可。要启用出站代理或
 任意自定义的监听地址，按 `config.example.yaml` 修改后重建容器。
+
+### 飞牛 fnOS 应用包（fPK）
+
+也可以把 mail-hub 打成 fnOS 原生应用，包里直接带 Go 二进制，不依赖 Docker：
+
+```sh
+make fpk                    # 生成 x86 / arm 两个包到 dist/fnos/
+make fpk FPK_VERSION=1.2.0  # 指定应用版本
+make fpk SIGN=1             # 用已导入的开发者证书签名（上架用）
+```
+
+产物是 `dist/fnos/mail-hub_<version>_x86.fpk` 和 `..._arm.fpk`，在应用中心手动安装即可。
+首次启动会在数据共享目录 `mail-hub/data` 里自动生成 `config.yaml` 和 `mailhub.db`
+（随机 `storage.secret` 加密邮箱密码），Web 端口 `8025`、内网 SMTP 端口 `1025`，桌面入口默认
+只对管理员可见。应用名默认 `mail-hub`；如果已安装同名旧包，先卸载或用
+`make fpk APPNAME=...` 换名。打包细节和运行时约定见
+[packaging/fnos/README.md](packaging/fnos/README.md)。

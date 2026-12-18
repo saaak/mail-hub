@@ -716,6 +716,9 @@
     if (c.type === 'ntfy') {
       return `ntfy · ${cfg.server_url || 'https://ntfy.sh'} / ${cfg.topic || ''}`;
     }
+    if (c.type === 'windows') {
+      return `Windows 桌面 · ${cfg.url || ''}`;
+    }
     if (c.type === 'webhook') {
       return `Webhook · ${(cfg.method || 'POST')} ${cfg.url || ''}`;
     }
@@ -788,6 +791,12 @@
         <label class="field"><span>标签 tags（逗号分隔）</span><input name="tags" value="${v(cfg.tags)}"></label>
         <label class="field"><span>点击跳转 URL（可选）</span><input name="click" value="${v(cfg.click)}"></label>`;
     }
+    if (type === 'windows') {
+      return `
+        <div class="full provider-help">先在 Windows 电脑上运行 mail-hub 通知客户端（单个 exe），启动后窗口里会显示本机推送地址和访问令牌；把这两项填到这里，点「测试」客户端就会弹出通知。客户端与 mail-hub 需在同一局域网，Windows 防火墙第一次要允许「专用网络」。这条渠道直连客户端，不走上面的出站代理。</div>
+        <label class="field full"><span>本机推送地址（必填）</span><input name="url" required value="${v(cfg.url)}" placeholder="http://192.168.1.23:18025"></label>
+        <label class="field full"><span>访问令牌</span><input name="token" type="password" value="${v(cfg.token)}" autocomplete="new-password" placeholder="客户端窗口里显示的访问令牌"></label>`;
+    }
     // webhook
     const headers = cfg.headers ? JSON.stringify(cfg.headers, null, 2) : '';
     const method = (cfg.method || 'POST').toUpperCase();
@@ -832,6 +841,11 @@
       if (v('click')) cfg.click = v('click');
       return cfg;
     }
+    if (type === 'windows') {
+      const cfg = { url: v('url') };
+      if (v('token')) cfg.token = v('token');
+      return cfg;
+    }
     const cfg = { url: v('url'), method: v('method') || 'POST' };
     if (v('headers')) {
       try {
@@ -853,7 +867,7 @@
         <label class="field"><span>名称</span><input name="name" required value="${esc(channel ? channel.name : '')}"></label>
         <label class="field"><span>类型</span>
           <select name="type" id="channel-type">
-            ${[['bark', 'Bark（iOS 推送）'], ['ntfy', 'ntfy'], ['webhook', '通用 Webhook']].map(([val, label]) =>
+            ${[['bark', 'Bark（iOS 推送）'], ['windows', 'Windows 桌面（局域网直推）'], ['ntfy', 'ntfy'], ['webhook', '通用 Webhook']].map(([val, label]) =>
               `<option value="${val}" ${type === val ? 'selected' : ''}>${label}</option>`).join('')}
           </select>
         </label>

@@ -2,6 +2,9 @@ SHELL := /bin/bash
 GO_IMAGE ?= golang:1.25
 GOPROXY ?= https://goproxy.cn,https://proxy.golang.org,direct
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+APPNAME ?= mail-hub
+FPK_VERSION ?= 1.1.0
+SIGN ?= 0
 BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X mailhub/internal/version.Version=$(VERSION) -X mailhub/internal/version.BuildTime=$(BUILD_TIME)
 
@@ -16,7 +19,7 @@ GO = docker run --rm \
 	-e GOPROXY=$(GOPROXY) \
 	$(GO_IMAGE) go
 
-.PHONY: cache mod tidy build cross test vet fmt verify race clean docker-build
+.PHONY: cache mod tidy build cross test vet fmt verify race clean docker-build fpk
 
 cache:
 	@mkdir -p .cache/go-mod .cache/go-build dist
@@ -74,3 +77,7 @@ clean:
 docker-build:
 	docker build --build-arg VERSION=$(VERSION) --build-arg BUILD_TIME=$(BUILD_TIME) \
 		-t mail-hub:latest -t mail-hub:$(VERSION) .
+
+# 打飞牛 fnOS 的 fPK（x86 / arm），依赖本机 fnpack。
+fpk: cross
+	APPNAME=$(APPNAME) VERSION=$(FPK_VERSION) SIGN=$(SIGN) ./packaging/fnos/build.sh

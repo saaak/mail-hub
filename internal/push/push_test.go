@@ -147,6 +147,56 @@ func TestWebhookDefaultJSON(t *testing.T) {
 	}
 }
 
+func TestWindowsSender(t *testing.T) {
+	var gotPath, auth string
+	var payload map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer srv.Close()
+
+	s, err := Build("windows", fmt.Sprintf(`{"url":%q,"token":"tok"}`, srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(context.Background(), testNotice()); err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/notify" {
+		t.Errorf("path = %q", gotPath)
+	}
+	if auth != "Bearer tok" {
+		t.Errorf("Authorization = %q", auth)
+	}
+	if payload["code"] != "123456" || payload["title"] != "123456 · 登录" {
+		t.Errorf("payload = %v", payload)
+	}
+	if body, _ := payload["body"].(string); !strings.Contains(body, "来源: Gmail") {
+		t.Errorf("body = %q", body)
+	}
+}
+
+func TestWindowsSenderBypassesOutboundProxy(t *testing.T) {
+	SetProxyProvider(func() string { return "http://127.0.0.1:1" })
+	defer SetProxyProvider(func() string { return "" })
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer srv.Close()
+
+	s, err := Build("windows", fmt.Sprintf(`{"url":%q}`, srv.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(context.Background(), testNotice()); err != nil {
+		t.Fatalf("LAN push must not go through the outbound proxy: %v", err)
+	}
+}
+
 func TestWebhookTemplateAndHeaders(t *testing.T) {
 	var body, auth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -176,6 +226,8 @@ func TestBuildValidation(t *testing.T) {
 	cases := []struct{ typ, cfg string }{
 		{"bark", `{}`},
 		{"ntfy", `{}`},
+		{"windows", `{}`},
+		{"windows", `{"url":"ftp://192.168.1.2:18025"}`},
 		{"webhook", `{}`},
 		{"smtp", `{}`},
 		{"bark", `not-json`},

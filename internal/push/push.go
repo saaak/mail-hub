@@ -58,6 +58,14 @@ func newHTTPClient() *http.Client {
 	return &http.Client{Transport: transport}
 }
 
+// newDirectHTTPClient never uses the outbound proxy. LAN desktop pushes must go
+// straight to the Windows machine even when IMAP/AI/push traffic uses a proxy.
+func newDirectHTTPClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	return &http.Client{Transport: transport}
+}
+
 // Build validates a channel's JSON config and returns its sender.
 func Build(channelType, configJSON string) (Sender, error) {
 	switch strings.ToLower(strings.TrimSpace(channelType)) {
@@ -65,6 +73,8 @@ func Build(channelType, configJSON string) (Sender, error) {
 		return newBark(configJSON)
 	case "ntfy":
 		return newNtfy(configJSON)
+	case "windows":
+		return newWindows(configJSON)
 	case "webhook":
 		return newWebhook(configJSON)
 	default:
@@ -252,6 +262,62 @@ func (s *ntfySender) Send(ctx context.Context, n Notice) error {
 		headers["Authorization"] = "Bearer " + s.cfg.Token
 	}
 	return postJSON(ctx, s.client, s.cfg.ServerURL, body, headers, "ntfy")
+}
+
+// ---------- Windows desktop (LAN direct push) ----------
+
+type windowsConfig struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
+}
+
+type windowsSender struct {
+	cfg    windowsConfig
+	client *http.Client
+}
+
+func newWindows(configJSON string) (Sender, error) {
+	var cfg windowsConfig
+	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
+		return nil, fmt.Errorf("windows config: %w", err)
+	}
+	cfg.URL = strings.TrimRight(strings.TrimSpace(cfg.URL), "/")
+	cfg.Token = strings.TrimSpace(cfg.Token)
+	if cfg.URL == "" {
+		return nil, errors.New("windows config: url is required")
+	}
+	u, err := url.Parse(cfg.URL)
+	if err != nil {
+		return nil, fmt.Errorf("windows config: url: %w", err)
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, errors.New("windows config: url 必须以 http:// 或 https:// 开头并包含主机")
+	}
+	return &windowsSender{cfg: cfg, client: newDirectHTTPClient()}, nil
+}
+
+func (s *windowsSender) Send(ctx context.Context, n Notice) error {
+	payload, err := json.Marshal(map[string]any{
+		"event":      "verification_code",
+		"code":       n.Code,
+		"title":      Title(n),
+		"body":       Body(n),
+		"purpose":    n.Purpose,
+		"subject":    n.Subject,
+		"from":       n.From,
+		"account":    n.Account,
+		"message_id": n.MessageID,
+		"time":       n.ReceivedAt.Format(time.RFC3339),
+		"url":        n.URL,
+	})
+	if err != nil {
+		return err
+	}
+	headers := map[string]string{}
+	if s.cfg.Token != "" {
+		headers["Authorization"] = "Bearer " + s.cfg.Token
+	}
+	return postJSON(ctx, s.client, s.cfg.URL+"/notify", payload, headers, "windows")
 }
 
 // ---------- Generic webhook ----------
