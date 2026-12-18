@@ -9,27 +9,26 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"mailhub/internal/netproxy"
 )
 
-// AIClient calls an OpenAI-compatible /chat/completions endpoint.
+// AIClient calls an OpenAI-compatible /chat/completions endpoint. Its
+// configuration can be changed at runtime from the settings page.
 type AIClient struct {
-	baseURL  string
-	apiKey   string
-	model    string
-	maxChars int
-	client   *http.Client
+	mu        sync.RWMutex
+	enabled   bool
+	baseURL   string
+	apiKey    string
+	model     string
+	maxChars  int
+	client    *http.Client
+	transport http.RoundTripper
 }
 
 func NewAIClient(baseURL, apiKey, model string, timeout time.Duration, maxChars int, proxyProviders ...func() string) *AIClient {
-	if timeout <= 0 {
-		timeout = 20 * time.Second
-	}
-	if maxChars <= 0 {
-		maxChars = 6000
-	}
 	var proxyProvider func() string
 	if len(proxyProviders) > 0 {
 		proxyProvider = proxyProviders[0]
@@ -41,13 +40,38 @@ func NewAIClient(baseURL, apiKey, model string, timeout time.Duration, maxChars 
 		}
 		return netproxy.Parse(proxyProvider())
 	}
-	return &AIClient{
-		baseURL:  strings.TrimRight(baseURL, "/"),
-		apiKey:   apiKey,
-		model:    model,
-		maxChars: maxChars,
-		client:   &http.Client{Timeout: timeout, Transport: transport},
+	c := &AIClient{transport: transport}
+	c.Configure(true, baseURL, apiKey, model, timeout, maxChars)
+	return c
+}
+
+// Configure replaces the endpoint settings. It is safe to call while other
+// goroutines are extracting; in-flight calls keep their own snapshot.
+func (c *AIClient) Configure(enabled bool, baseURL, apiKey, model string, timeout time.Duration, maxChars int) {
+	if timeout <= 0 {
+		timeout = 20 * time.Second
 	}
+	if maxChars <= 0 {
+		maxChars = 6000
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.enabled = enabled
+	c.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	c.apiKey = strings.TrimSpace(apiKey)
+	c.model = strings.TrimSpace(model)
+	c.maxChars = maxChars
+	c.client = &http.Client{Timeout: timeout, Transport: c.transport}
+}
+
+// Enabled reports whether AI fallback extraction is currently active.
+func (c *AIClient) Enabled() bool {
+	if c == nil {
+		return false
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.enabled
 }
 
 const aiSystemPrompt = `你是邮件验证码抽取器。判断这封邮件是否包含账号验证所需的一次性验证码（登录/注册/绑定/改密/支付确认等），只输出一个 JSON 对象，不要输出解释或 Markdown。
@@ -76,13 +100,22 @@ type chatResponse struct {
 // Extract asks the model about a message. The returned code is verified to
 // actually appear in the message, which guards against hallucinated codes.
 func (c *AIClient) Extract(ctx context.Context, subject, from, text string) (Result, error) {
-	text = truncateRunes(strings.TrimSpace(text), c.maxChars)
+	c.mu.RLock()
+	enabled, baseURL, apiKey, model, maxChars, client := c.enabled, c.baseURL, c.apiKey, c.model, c.maxChars, c.client
+	c.mu.RUnlock()
+	if !enabled {
+		return Result{}, nil
+	}
+	if baseURL == "" || model == "" {
+		return Result{}, fmt.Errorf("ai extraction is enabled but base_url/model is empty")
+	}
+	text = truncateRunes(strings.TrimSpace(text), maxChars)
 	if text == "" && strings.TrimSpace(subject) == "" {
 		return Result{}, nil
 	}
 	userPrompt := fmt.Sprintf("发件人: %s\n主题: %s\n正文:\n%s", from, subject, text)
 	body, err := json.Marshal(chatRequest{
-		Model: c.model,
+		Model: model,
 		Messages: []chatMessage{
 			{Role: "system", Content: aiSystemPrompt},
 			{Role: "user", Content: userPrompt},
@@ -92,15 +125,15 @@ func (c *AIClient) Extract(ctx context.Context, subject, from, text string) (Res
 	if err != nil {
 		return Result{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return Result{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if c.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
 	}
-	resp, err := c.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return Result{}, err
 	}

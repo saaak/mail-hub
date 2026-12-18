@@ -35,7 +35,7 @@ func (e *Extractor) Extract(ctx context.Context, subject, from, text string) Res
 	if code, ok := RuleExtract(subject, text); ok {
 		return Result{IsCode: true, Code: code, Method: "rule", Confidence: 0.9}
 	}
-	if e == nil || e.ai == nil {
+	if e == nil || e.ai == nil || !e.ai.Enabled() {
 		return Result{}
 	}
 	res, err := e.ai.Extract(ctx, subject, from, text)

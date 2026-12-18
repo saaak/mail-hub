@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"mailhub/internal/config"
+	"mailhub/internal/extract"
 	"mailhub/internal/imapwatch"
 	"mailhub/internal/pipeline"
 	"mailhub/internal/store"
@@ -27,18 +28,20 @@ type Server struct {
 	store      *store.Store
 	poller     *imapwatch.Poller
 	dispatcher *pipeline.Dispatcher
+	ai         *extract.AIClient
 	logger     *slog.Logger
 	static     fs.FS
 	mux        *http.ServeMux
 }
 
-func New(cfg config.Config, st *store.Store, poller *imapwatch.Poller, dispatcher *pipeline.Dispatcher, logger *slog.Logger) *Server {
+func New(cfg config.Config, st *store.Store, poller *imapwatch.Poller, dispatcher *pipeline.Dispatcher, ai *extract.AIClient, logger *slog.Logger) *Server {
 	static, _ := fs.Sub(staticEmbed, "static")
 	s := &Server{
 		cfg:        cfg,
 		store:      st,
 		poller:     poller,
 		dispatcher: dispatcher,
+		ai:         ai,
 		logger:     logger,
 		static:     static,
 		mux:        http.NewServeMux(),

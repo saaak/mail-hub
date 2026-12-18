@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -55,11 +56,23 @@ func main() {
 	}
 	push.SetProxyProvider(proxyFn)
 
-	var ai *extract.AIClient
-	if cfg.AI.Enabled {
-		ai = extract.NewAIClient(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model,
-			time.Duration(cfg.AI.TimeoutSec)*time.Second, cfg.AI.MaxChars, proxyFn)
+	aiCfg := cfg.AI
+	if raw, ok, err := st.Setting(store.AISettingKey); err == nil && ok && raw != "" {
+		var stored config.AIConfig
+		if err := json.Unmarshal([]byte(raw), &stored); err == nil {
+			if stored.TimeoutSec < 5 {
+				stored.TimeoutSec = cfg.AI.TimeoutSec
+			}
+			if stored.MaxChars < 500 {
+				stored.MaxChars = cfg.AI.MaxChars
+			}
+			aiCfg = stored
+		}
 	}
+	ai := extract.NewAIClient(aiCfg.BaseURL, aiCfg.APIKey, aiCfg.Model,
+		time.Duration(aiCfg.TimeoutSec)*time.Second, aiCfg.MaxChars, proxyFn)
+	ai.Configure(aiCfg.Enabled, aiCfg.BaseURL, aiCfg.APIKey, aiCfg.Model,
+		time.Duration(aiCfg.TimeoutSec)*time.Second, aiCfg.MaxChars)
 	extractor := extract.New(ai, logger)
 	dispatcher := pipeline.NewDispatcher(st, time.Duration(cfg.Push.TimeoutSec)*time.Second, cfg.Server.BaseURL, logger)
 	proc := pipeline.NewProcessor(st, extractor, dispatcher, cfg.Storage.RetainMessages, logger)
@@ -85,7 +98,7 @@ func main() {
 		}()
 	}
 
-	webSrv := web.New(cfg, st, poller, dispatcher, logger)
+	webSrv := web.New(cfg, st, poller, dispatcher, ai, logger)
 	httpSrv := &http.Server{
 		Addr:              cfg.Server.Listen,
 		Handler:           webSrv.Handler(),

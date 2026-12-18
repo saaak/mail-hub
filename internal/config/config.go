@@ -46,12 +46,12 @@ type IMAPConfig struct {
 }
 
 type AIConfig struct {
-	Enabled    bool   `yaml:"enabled"`
-	BaseURL    string `yaml:"base_url"`
-	APIKey     string `yaml:"api_key"`
-	Model      string `yaml:"model"`
-	TimeoutSec int    `yaml:"timeout_sec"`
-	MaxChars   int    `yaml:"max_chars"`
+	Enabled    bool   `yaml:"enabled" json:"enabled"`
+	BaseURL    string `yaml:"base_url" json:"base_url"`
+	APIKey     string `yaml:"api_key" json:"api_key"`
+	Model      string `yaml:"model" json:"model"`
+	TimeoutSec int    `yaml:"timeout_sec" json:"timeout_sec"`
+	MaxChars   int    `yaml:"max_chars" json:"max_chars"`
 }
 
 type StorageConfig struct {

@@ -8,7 +8,7 @@
 需要本机有 `fnpack`（飞牛应用开发工具）和 Docker（Go 交叉编译由仓库的 `make cross` 在容器里完成）。
 
 ```sh
-make fpk                       # 默认版本 1.1.0，应用名 mail-hub
+make fpk                       # 默认版本 1.2.0，应用名 mail-hub
 make fpk FPK_VERSION=1.2.0     # 指定版本
 make fpk SIGN=1                # 用已导入的开发者证书签名（上架用）
 make fpk APPNAME=mailhub       # 换应用名，避免和已安装的旧包冲突
@@ -44,8 +44,9 @@ build.sh                    # 组装并调用 fnpack build
   - `storage.path` 指向共享目录下的 `mailhub.db`
   - `storage.secret` 自动生成随机密钥（后续改掉会导致已保存的邮箱密码无法解密）
   - Web 监听 `8025`，内网 SMTP 捕获监听 `1025`
-  - 其余配置（AI、代理、Basic 认证等）留空/默认，可以在文件管理器的 `MailHub 数据` 共享目录里
-    直接修改 `config.yaml`，然后在应用中心停止再启动生效。
+  - AI 提取（OpenAI 兼容接口）、出站代理可以直接在网页「设置」页修改，保存即生效；Basic 认证
+    等其余配置仍可在文件管理器的 `MailHub 数据` 共享目录里修改 `config.yaml`，然后在应用中心
+    停止再启动生效。
 
 - 数据共享目录由 `config/resource` 声明为 `mail-hub/data`，运行时会通过
   `TRIM_DATA_SHARE_PATHS` 传给脚本。用户可以在文件管理器里看到它，直接备份 `mailhub.db` 和

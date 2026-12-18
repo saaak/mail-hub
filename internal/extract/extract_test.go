@@ -144,3 +144,39 @@ func TestAIClientNotACode(t *testing.T) {
 		t.Fatalf("expected no code, got %+v", res)
 	}
 }
+
+func TestAIClientRuntimeConfigure(t *testing.T) {
+	calls := 0
+	var gotModel string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var req chatRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		gotModel = req.Model
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{
+				"message": map[string]string{"content": `{"is_code":true,"code":"123456","purpose":"登录","confidence":0.9}`},
+			}},
+		})
+	}))
+	defer srv.Close()
+
+	c := NewAIClient(srv.URL, "k", "m", 5*time.Second, 1000)
+	c.Configure(false, srv.URL, "k", "m", 5*time.Second, 1000)
+	if c.Enabled() {
+		t.Fatal("AI should be disabled after Configure(false)")
+	}
+	res, err := c.Extract(context.Background(), "hi", "", "验证码 123456")
+	if err != nil || res.IsCode {
+		t.Fatalf("disabled AI must not call the model: res=%+v err=%v", res, err)
+	}
+	if calls != 0 {
+		t.Fatalf("disabled AI made %d calls", calls)
+	}
+
+	c.Configure(true, srv.URL, "k", "m2", 5*time.Second, 1000)
+	res, err = c.Extract(context.Background(), "hi", "", "验证码 123456")
+	if err != nil || !res.IsCode || calls != 1 || gotModel != "m2" {
+		t.Fatalf("reconfigured AI failed: res=%+v err=%v calls=%d model=%q", res, err, calls, gotModel)
+	}
+}

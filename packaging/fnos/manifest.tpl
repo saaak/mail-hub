@@ -1,7 +1,7 @@
 appname               = __APPNAME__
 version               = __VERSION__
 display_name          = MailHub (邮箱与验证码推送)
-desc                  = 多邮箱验证码提取与推送，内网邮件捕获，Windows 局域网直推
+desc                  = 极简邮箱客户端，提取验证码并推送，支持 Bark、ntfy、Webhook、Windows 桌面等多种推送方式
 source                = thirdparty
 platform              = __PLATFORM__
 maintainer            = saaak

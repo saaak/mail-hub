@@ -970,6 +970,7 @@
     const list = $('#settings-list');
     if (!list) return;
     const settings = state.settings || {};
+    const ai = settings.ai || {};
     list.innerHTML = `
       <div class="card">
         <div class="card-head">
@@ -987,6 +988,35 @@
             <button type="submit" class="btn primary">保存</button>
             <button type="button" class="btn" id="proxy-test-btn">测试连接 Gmail</button>
             <span id="proxy-test-result" class="hint"></span>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">AI 辅助提取</div>
+            <div class="card-sub">规则没命中或拿不准时，调用 OpenAI 兼容接口判断验证码</div>
+          </div>
+        </div>
+        <form id="ai-form" class="form-grid" style="margin-top:10px" autocomplete="off">
+          <label class="field"><span>启用 AI 提取</span>
+            <select name="enabled">
+              <option value="1" ${ai.enabled ? 'selected' : ''}>开启</option>
+              <option value="0" ${ai.enabled ? '' : 'selected'}>关闭</option>
+            </select>
+          </label>
+          <label class="field full"><span>接口地址（OpenAI 兼容）</span>
+            <input name="base_url" value="${esc(ai.base_url || '')}" placeholder="http://127.0.0.1:8317/v1">
+          </label>
+          <div class="full hint">接口类型必须是 <strong>OpenAI 兼容</strong>的 <code>/chat/completions</code>：地址一般以 <code>/v1</code> 结尾，程序会自动请求 <code>&lt;地址&gt;/chat/completions</code>。OpenAI、DeepSeek、Ollama、LM Studio、One API 等都可以。</div>
+          <label class="field"><span>模型名称</span><input name="model" value="${esc(ai.model || '')}" placeholder="例如 gpt-4o-mini / deepseek-chat"></label>
+          <label class="field"><span>API Key（本地接口可留空）</span><input name="api_key" type="password" value="${esc(ai.api_key || '')}" autocomplete="new-password"></label>
+          <label class="field"><span>超时（秒）</span><input name="timeout_sec" type="number" min="5" max="300" value="${Number(ai.timeout_sec) || 20}"></label>
+          <label class="field"><span>最大正文字符数</span><input name="max_chars" type="number" min="500" value="${Number(ai.max_chars) || 6000}"></label>
+          <div class="full hint">规则提取不需要任何配置，始终先执行；只有规则无法确定时才调用 AI。保存后立即生效，不用重启。</div>
+          <div class="full inline-actions">
+            <button type="submit" class="btn primary">保存 AI 设置</button>
+            <span id="ai-save-result" class="hint"></span>
           </div>
         </form>
       </div>`;
@@ -1022,6 +1052,29 @@
         toast(err.message, true);
       } finally {
         testBtn.disabled = false;
+      }
+    });
+    const aiForm = $('#ai-form');
+    aiForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = aiForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        state.settings = await api('PUT', '/api/settings', {
+          ai: {
+            enabled: aiForm.elements.enabled.value === '1',
+            base_url: aiForm.elements.base_url.value.trim(),
+            api_key: aiForm.elements.api_key.value.trim(),
+            model: aiForm.elements.model.value.trim(),
+            timeout_sec: Number(aiForm.elements.timeout_sec.value) || 20,
+            max_chars: Number(aiForm.elements.max_chars.value) || 6000,
+          },
+        });
+        renderSettings();
+        toast('AI 设置已保存，立即生效');
+      } catch (err) {
+        toast(err.message, true);
+        btn.disabled = false;
       }
     });
   }

@@ -37,6 +37,9 @@ const encPrefix = "enc:v1:"
 // ProxySettingKey is the settings row holding the runtime outbound proxy URL.
 const ProxySettingKey = "outbound_proxy"
 
+// AISettingKey is the settings row holding the runtime AI extractor config.
+const AISettingKey = "ai_config"
+
 func newSecretBox(secret string) (*secretBox, error) {
 	if secret == "" {
 		return &secretBox{}, nil
