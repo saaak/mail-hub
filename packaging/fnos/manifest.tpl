@@ -7,6 +7,7 @@ platform              = __PLATFORM__
 maintainer            = saaak
 maintainer_url        = https://github.com/saaak/mail-hub
 distributor           = saaak
+distributor_url       = https://github.com/saaak/mail-hub
 os_min_version        = 1.2.1200
 desktop_uidir         = ui
 desktop_applaunchname = __APPNAME__.main

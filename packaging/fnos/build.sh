@@ -7,7 +7,7 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SRC}/../.." && pwd)"
 
 APPNAME="${APPNAME:-mail-hub}"
-VERSION="${VERSION:-1.2.1}"
+VERSION="${VERSION:-1.2.2}"
 SIGN="${SIGN:-0}"
 OUT="${OUT:-${ROOT}/dist/fnos}"
 WORK="${ROOT}/.cache/fnos"

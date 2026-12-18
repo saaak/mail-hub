@@ -3,7 +3,7 @@ GO_IMAGE ?= golang:1.25
 GOPROXY ?= https://goproxy.cn,https://proxy.golang.org,direct
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 APPNAME ?= mail-hub
-FPK_VERSION ?= 1.2.1
+FPK_VERSION ?= 1.2.2
 SIGN ?= 0
 BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X mailhub/internal/version.Version=$(VERSION) -X mailhub/internal/version.BuildTime=$(BUILD_TIME)
