@@ -1,4 +1,8 @@
-# mail-hub · 家庭邮箱与验证码推送
+# MailHub · 极简邮箱客户端
+
+极简邮箱客户端，主要用于浏览邮件，同时支持提取验证码并推送，支持 Bark、ntfy、Webhook、Windows 桌面等多种推送方式。
+
+![MailHub 收件箱](docs/screenshot.png)
 
 一个常驻的 Go 服务，把多个外部邮箱（IMAP）和 NAS 内网服务发出的邮件集中起来：
 
